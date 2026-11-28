@@ -86,3 +86,57 @@ for f in glob.glob("_site/**/*.html", recursive=True):
     h = re.sub(r"\n[^\n]*\$\('\.pdp-sw'\)[^\n]*", "", h)
     open(f, "w", encoding="utf-8").write(h)
 print("patched")
+
+REC = r"""<script>/* recorded narration: the Listen bar plays the page's MP3 when it exists, else the device voice */
+(function(){
+  var bar=document.getElementById('reader'); if(!bar) return;
+  var C=['index','mission','sustainability','ethics','partners','feedback'];
+  var seg=location.pathname.split('/').filter(Boolean), file=(seg[seg.length-1]||'index.html');
+  if(!/\.html$/.test(file)){file='index.html';}
+  var lang=(seg.length>1&&/^(pt|de|es|fr|it|uk|ru|pl)$/.test(seg[seg.length-2]))?seg[seg.length-2]:'en';
+  var n=C.indexOf(file.replace('.html','')); if(n<0) return;
+  var src='audio/'+lang+'/'+('0'+(n+1)).slice(-2)+'-'+C[n]+'.mp3';
+  var a=new Audio(), ok=false;
+  a.preload='metadata'; a.src=src;
+  a.addEventListener('loadedmetadata',function(){ok=true;ui();});
+  function t(s){s=Math.floor(s||0);return Math.floor(s/60)+':'+('0'+s%60).slice(-2);}
+  function ui(){ if(!ok) return; var p=bar.querySelector('.play'), on=!a.paused;
+    p.textContent=on?'❚❚':'▶'; p.setAttribute('aria-label',on?'Pause':'Play');
+    bar.querySelector('.progress').textContent=t(a.currentTime)+' / '+t(a.duration); }
+  ['timeupdate','play','pause','ended'].forEach(function(e){a.addEventListener(e,ui);});
+  function stopIt(e){e.preventDefault();e.stopImmediatePropagation();}
+  function open(){ bar.classList.add('open'); ui(); a.play().catch(function(){}); }
+  document.addEventListener('click',function(e){
+    if(!ok) return;
+    var b=e.target.closest('[data-listen]');
+    if(b){stopIt(e);open();return;}
+    if(!bar.contains(e.target)) return;
+    if(e.target.closest('.play')){stopIt(e);a.paused?a.play():a.pause();}
+    else if(e.target.closest('.prev')){stopIt(e);a.currentTime=Math.max(0,a.currentTime-15);}
+    else if(e.target.closest('.next')){stopIt(e);a.currentTime=Math.min(a.duration||0,a.currentTime+15);}
+    else if(e.target.closest('.close')){a.pause();}
+  },true);
+  bar.querySelector('select').addEventListener('change',function(e){a.playbackRate=parseFloat(e.target.value)||1;},true);
+  document.addEventListener('keydown',function(e){ if(ok&&e.altKey&&(e.key==='l'||e.key==='L')){stopIt(e); bar.classList.contains('open')?(a.paused?a.play():a.pause()):open();} },true);
+  if(/[?&]listen=1/.test(location.search)) a.addEventListener('loadedmetadata',function(){ try{window.speechSynthesis&&speechSynthesis.cancel();}catch(x){} bar.classList.add('open'); ui(); },{once:true});
+})();
+</script>"""
+SWAP = {
+"The live narration uses your device’s built-in voice. Recorded narrations by the team will be added below.": "Each page has a recorded narration with a natural voice; where a recording is not available, the narration uses your device’s built-in voice.",
+"A narração ao vivo usa a voz do seu dispositivo. As narrações gravadas pela equipa serão adicionadas abaixo.": "Cada página tem uma narração gravada com uma voz natural; quando não há gravação, a narração usa a voz do seu dispositivo.",
+"Die Live-Sprachausgabe nutzt die integrierte Stimme Ihres Geräts. Vom Team aufgenommene Sprachfassungen folgen unten.": "Jede Seite hat eine aufgezeichnete Erzählung mit natürlicher Stimme; wo keine Aufnahme verfügbar ist, nutzt die Erzählung die integrierte Stimme Ihres Geräts.",
+"La narración en directo usa la voz integrada de tu dispositivo. Las narraciones grabadas por el equipo se añadirán abajo.": "Cada página tiene una narración grabada con una voz natural; cuando no hay grabación, la narración usa la voz integrada de tu dispositivo.",
+"La narration en direct utilise la voix intégrée de votre appareil. Les narrations enregistrées par l’équipe seront ajoutées ci-dessous.": "Chaque page dispose d’une narration enregistrée avec une voix naturelle ; lorsqu’aucun enregistrement n’est disponible, la narration utilise la voix intégrée de votre appareil.",
+"La narrazione dal vivo usa la voce integrata del tuo dispositivo. Le narrazioni registrate dal team saranno aggiunte qui sotto.": "Ogni pagina ha una narrazione registrata con una voce naturale; quando la registrazione non è disponibile, la narrazione usa la voce integrata del tuo dispositivo.",
+"Жива озвучка використовує вбудований голос вашого пристрою. Записи від команди буде додано нижче.": "Кожна сторінка має записане озвучення природним голосом; якщо запису немає, озвучення використовує вбудований голос вашого пристрою.",
+"Живая озвучка использует встроенный голос вашего устройства. Записи от команды будут добавлены ниже.": "У каждой страницы есть записанное озвучивание естественным голосом; если записи нет, используется встроенный голос вашего устройства.",
+"Narracja na żywo korzysta z wbudowanego głosu Twojego urządzenia. Nagrania zespołu zostaną dodane poniżej.": "Każda strona ma nagraną narrację naturalnym głosem; gdy nagranie jest niedostępne, narracja korzysta z wbudowanego głosu urządzenia."
+}
+for f in glob.glob("_site/**/*.html", recursive=True):
+    h = open(f, encoding="utf-8").read()
+    if "recorded narration:" not in h:
+        h = h.replace("</body>", REC + "\n</body>", 1)
+    for a, b in SWAP.items():
+        h = h.replace(a, b)
+    open(f, "w", encoding="utf-8").write(h)
+print("recordings wired")

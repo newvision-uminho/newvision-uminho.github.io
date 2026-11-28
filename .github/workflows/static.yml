@@ -1,5 +1,5 @@
 # Deploys the New Vision site to GitHub Pages.
-# The site is uploaded as newvision-site.zip; this workflow unzips it and publishes the files.
+# The site is uploaded as a .zip; this workflow unzips it and publishes the website inside it.
 name: Deploy static content to Pages
 
 on:
@@ -27,10 +27,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Unzip the site
         run: |
-          mkdir -p _site
-          unzip -q -o newvision-site.zip -d _site
+          mkdir -p unzipped _site
+          for z in *.zip; do unzip -q -o "$z" -d unzipped; done
+          idx=$(find unzipped -name index.html -not -path '*/pt/*' | awk '{ print length, $0 }' | sort -n | head -1 | cut -d' ' -f2-)
+          cp -r "$(dirname "$idx")"/. _site/
           rm -rf _site/assets/models _site/i18n _site/build.py
           touch _site/.nojekyll
+          ls _site
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

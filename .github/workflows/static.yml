@@ -1,5 +1,5 @@
 # Deploys the New Vision site to GitHub Pages.
-# The site is uploaded as a .zip; this workflow unzips it and publishes the website inside it.
+# The site is uploaded as a .zip; this workflow unzips it, applies patch_site.py (latest fixes) and publishes it.
 name: Deploy static content to Pages
 
 on:
@@ -31,6 +31,7 @@ jobs:
           for z in *.zip; do unzip -q -o "$z" -d unzipped; done
           idx=$(find unzipped -name index.html -not -path '*/pt/*' | awk '{ print length, $0 }' | sort -n | head -1 | cut -d' ' -f2-)
           cp -r "$(dirname "$idx")"/. _site/
+          if [ -f patch_site.py ]; then python3 patch_site.py; fi
           rm -rf _site/assets/models _site/i18n _site/build.py
           touch _site/.nojekyll
           ls _site

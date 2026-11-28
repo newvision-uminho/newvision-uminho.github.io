@@ -1,6 +1,4 @@
-# Deploys the New Vision site to GitHub Pages.
-# The site is uploaded as a .zip; this workflow unzips it, applies patch_site.py (latest fixes) and publishes it.
-name: Deploy static content to Pages
+name: Deploy site to GitHub Pages
 
 on:
   push:
@@ -8,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -23,24 +21,39 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Unzip the site
+      - uses: actions/checkout@v4
+      - name: Prepare site
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
         run: |
           mkdir -p unzipped _site
           for z in *.zip; do unzip -q -o "$z" -d unzipped; done
           idx=$(find unzipped -name index.html -not -path '*/pt/*' | awk '{ print length, $0 }' | sort -n | head -1 | cut -d' ' -f2-)
           cp -r "$(dirname "$idx")"/. _site/
           if [ -f patch_site.py ]; then python3 patch_site.py; fi
+          # recorded narrations (Azure neural voices): make any that are missing, then publish them
+          if [ -n "$AZURE_SPEECH_KEY" ] && [ -f gen_audio.py ]; then
+            pip install -q beautifulsoup4
+            python3 gen_audio.py
+          fi
+          for d in audio/*/; do
+            [ -d "$d" ] || continue
+            l=$(basename "$d")
+            if [ "$l" = en ]; then t=_site/audio/en; else t=_site/$l/audio/$l; fi
+            mkdir -p "$t"; cp "$d"*.mp3 "$t"/ 2>/dev/null || true
+          done
+          if [ -d audio ] && [ -n "$(git status --porcelain audio)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git add audio && git commit -q -m "Add recorded narrations" && git push -q
+          fi
           rm -rf _site/assets/models _site/i18n _site/build.py
           touch _site/.nojekyll
           ls _site
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
-          path: '_site'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

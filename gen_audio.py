@@ -1,12 +1,12 @@
 """Generate recorded narrations for every page and language with Azure neural voices.
 Reads the built site in _site/, writes audio/<lang>/NN-page.mp3 (skips files that already exist).
-Needs env AZURE_SPEECH_KEY and AZURE_SPEECH_REGION."""
+Needs env AZURE_SPEECH_KEY (and optionally AZURE_SPEECH_REGION)."""
 import os, re, sys, time, urllib.request
 from xml.sax.saxutils import escape
 from bs4 import BeautifulSoup
 
 KEY = os.environ["AZURE_SPEECH_KEY"].strip()
-REGION = os.environ["AZURE_SPEECH_REGION"].strip()
+REGION = (os.environ.get("AZURE_SPEECH_REGION") or "francecentral").strip()
 PAGES = ["index", "mission", "sustainability", "ethics", "partners", "feedback"]
 VOICES = {"en": ("en-US", "en-US-AvaNeural"), "pt": ("pt-PT", "pt-PT-RaquelNeural"),
           "de": ("de-DE", "de-DE-KatjaNeural"), "es": ("es-ES", "es-ES-ElviraNeural"),

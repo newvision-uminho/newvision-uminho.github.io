@@ -1,7 +1,7 @@
 """Generate recorded narrations for every page and language with Azure neural voices.
-Reads the built site in _site/, writes audio/<lang>/NN-page.mp3 (skips files that already exist).
+Reads the built site in _site/, writes audio/<lang>/NN-page.mp3 (skips recordings whose page text has not changed).
 Needs env AZURE_SPEECH_KEY (and optionally AZURE_SPEECH_REGION)."""
-import os, re, sys, time, urllib.request
+import os, re, sys, time, json, hashlib, urllib.request
 from xml.sax.saxutils import escape
 from bs4 import BeautifulSoup
 
@@ -67,18 +67,23 @@ def chunks(ls, limit=2500):
         yield "".join(cur)
 
 
+HF = "audio/hashes.json"   # text fingerprint of each recording: a page whose text changed is recorded again
+H = json.load(open(HF)) if os.path.exists(HF) else {}
 total = 0
 for lang, (locale, voice) in VOICES.items():
     os.makedirs(f"audio/{lang}", exist_ok=True)
     for n, p in enumerate(PAGES, 1):
         dst = f"audio/{lang}/{n:02d}-{p}.mp3"
-        if os.path.exists(dst) and not FORCE:
-            continue
         src = f"_site/{p}.html" if lang == "en" else f"_site/{lang}/{p}.html"
         ls = lines(src)
+        fp = hashlib.sha1("\n".join(ls).encode("utf-8")).hexdigest()[:12]
+        if os.path.exists(dst) and H.get(dst) == fp and not FORCE:
+            continue
         total += sum(len(l) for l in ls)
         data = b"".join(tts(locale, voice, c) for c in chunks(ls))
         open(dst, "wb").write(data)
-        print(dst, len(data) // 1024, "KB")
+        H[dst] = fp
+        json.dump(H, open(HF, "w"), indent=0, sort_keys=True)
+        print(dst, len(data) // 1024, "KB", flush=True)
         time.sleep(3)
 print("characters sent:", total)

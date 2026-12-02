@@ -167,3 +167,34 @@ for f in glob.glob("_site/**/*.html", recursive=True):
             h = h[:s0] + mk(a1) + mk(a2) + arts[0] + h[e:]
     open(f, "w", encoding="utf-8").write(h)
 print("report v35 content applied")
+
+# --- 2026-12-02: full card borders + floating newsletter reminder ---
+NL_CSS = "/* ---------- Floating newsletter reminder ---------- */\n#newsletter{position:fixed;right:20px;bottom:20px;z-index:85;font-family:var(--sans)}\n#newsletter .nl-card{width:320px;max-width:calc(100vw - 32px);background:var(--green);border:1px solid rgba(234,240,213,.3);color:var(--cream);border-radius:20px;padding:20px 20px 18px;box-shadow:0 16px 44px rgba(0,0,0,.28);position:relative;animation:nlIn .35s ease}\n#newsletter .nl-card h3{font-family:var(--serif);font-size:20px;margin:0 30px 6px 0;color:var(--cream);display:flex;align-items:center;gap:8px}\n#newsletter .nl-card h3 svg{width:22px;height:22px;flex:none}\n#newsletter .nl-card p{font-size:14px;line-height:1.5;margin:0 0 14px;opacity:.92}\n#newsletter .nl-card p a{color:var(--cream)}\n#newsletter .nl-card .btn{background:var(--cream);color:var(--green);width:100%;justify-content:center;text-align:center}\n#newsletter .nl-x{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:var(--cream);font-size:18px;line-height:1;cursor:pointer}\n#newsletter .nl-x:hover{background:rgba(255,255,255,.26)}\n#newsletter .nl-pill{display:none;align-items:center;gap:8px;border:1px solid rgba(234,240,213,.3);border-radius:999px;background:var(--green);color:var(--cream);padding:12px 18px 12px 14px;font:600 15px var(--sans);box-shadow:0 10px 30px rgba(0,0,0,.25);cursor:pointer;animation:nlIn .3s ease}\n#newsletter .nl-pill svg{width:22px;height:22px}\n#newsletter .nl-pill .dot{width:8px;height:8px;border-radius:50%;background:#E59A5B;animation:nlPulse 2s infinite}\n#newsletter.min .nl-card{display:none}\n#newsletter.min .nl-pill{display:inline-flex}\n@keyframes nlIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}\n@keyframes nlPulse{0%,100%{opacity:1}50%{opacity:.35}}\nbody:has(#reader.open) #newsletter{bottom:84px}\nbody:has(.pdp:not([hidden])) #newsletter{display:none}\n@media (max-width:600px){#newsletter{right:12px;bottom:12px}#newsletter .nl-pill{padding:11px 14px}#newsletter .nl-pill .lbl{display:none}body:has(#reader.open) #newsletter{bottom:76px}}\n@media (prefers-reduced-motion:reduce){#newsletter .nl-card,#newsletter .nl-pill,#newsletter .nl-pill .dot{animation:none}}\n"
+NL_JS = "<script>/* newsletter reminder: opens on first visit, then stays as a small button */\n(function(){\n  var n=document.getElementById('newsletter'); if(!n) return;\n  var K='nv-nl-min', min=false; try{min=localStorage.getItem(K)==='1';}catch(e){}\n  function set(m){ n.classList.toggle('min',m); try{localStorage.setItem(K,m?'1':'0');}catch(e){} }\n  if(!min) setTimeout(function(){ n.classList.remove('min'); },1200);\n  n.querySelector('.nl-x').addEventListener('click',function(){ set(true); n.querySelector('.nl-pill').focus(); });\n  n.querySelector('.nl-pill').addEventListener('click',function(){ set(false); n.querySelector('.nl-card .btn').focus(); });\n  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!n.classList.contains('min')&&n.contains(document.activeElement)) set(true); });\n  document.addEventListener('click',function(e){ var a=e.target.closest('a[href=\"#newsletter\"]'); if(!a) return; e.preventDefault(); set(false); });\n})();\n</script>"
+NL_MAIL = "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" aria-hidden=\"true\"><rect x=\"4\" y=\"10\" width=\"40\" height=\"28\" rx=\"2\"/><path d=\"M4 12l20 15 20-15M4 37l15-13M44 37L29 24\"/></svg>"
+NL_LAB = {"en": ["Subscribe", "Hide the newsletter", "Open the newsletter"], "pt": ["Subscrever", "Esconder a newsletter", "Abrir a newsletter"], "de": ["Abonnieren", "Newsletter ausblenden", "Newsletter öffnen"], "es": ["Suscribirme", "Ocultar el boletín", "Abrir el boletín"], "fr": ["S’abonner", "Masquer la newsletter", "Ouvrir la newsletter"], "it": ["Iscriviti", "Nascondi la newsletter", "Apri la newsletter"], "uk": ["Підписатися", "Сховати розсилку", "Відкрити розсилку"], "ru": ["Подписаться", "Скрыть рассылку", "Открыть рассылку"], "pl": ["Subskrybuj", "Ukryj newsletter", "Otwórz newsletter"]}
+NL_URL = "https://forms.office.com/Pages/ResponsePage.aspx?id=gExd0B7a10yDpg0glLIEGFcNu_bsTE9MqegLTbvd94FUMldPUzdMVkRXMFAyNlozWURZVTM5TTE5WS4u"
+for f in glob.glob("_site/**/*.html", recursive=True):
+    parts = f[6:].split("/")
+    lang = parts[0] if len(parts) > 1 and parts[0] in NL_LAB else "en"
+    h = open(f, encoding="utf-8").read()
+    if "Floating newsletter reminder" in h:
+        continue
+    h = h.replace(".cap{border:2px solid var(--rust);border-bottom:0;border-radius:20px 20px 0 0;padding:28px 28px 8px}",
+                  ".cap{border:2px solid var(--rust);border-radius:20px;padding:28px 28px 24px;height:100%}")
+    h = h.replace("</style>", NL_CSS + "</style>", 1)
+    m = re.search(r'\n?\s*<div class="newsletter" id="newsletter">(.*?)</div>(\s*</div></section>)', h, flags=re.S)
+    if m:
+        title = re.search(r"<h3>(.*?)</h3>", m.group(1), flags=re.S).group(1)
+        desc = re.search(r"<p[^>]*>(.*?)</p>", m.group(1), flags=re.S).group(1)
+        h = h[:m.start()] + m.group(2) + h[m.end():]
+        sub, hide, opn = NL_LAB[lang]
+        aside = (f'<aside id="newsletter" class="min" aria-label="{title}">\n  <div class="nl-card" role="dialog" aria-labelledby="nl-h">\n'
+                 f'    <button type="button" class="nl-x" aria-label="{hide}">×</button>\n    <h3 id="nl-h">{NL_MAIL}{title}</h3>\n'
+                 f'    <p>{desc}</p>\n    <a class="btn btn-green" href="{NL_URL}" target="_blank" rel="noopener">{sub} ↗</a>\n  </div>\n'
+                 f'  <button type="button" class="nl-pill" aria-label="{opn}">{NL_MAIL}<span class="lbl">{title}</span><span class="dot" aria-hidden="true"></span></button>\n</aside>\n')
+        i = h.find('<footer')
+        h = h[:i] + aside + h[i:]
+        h = h.replace("</body>", NL_JS + "\n</body>", 1)
+    open(f, "w", encoding="utf-8").write(h)
+print("newsletter reminder applied")

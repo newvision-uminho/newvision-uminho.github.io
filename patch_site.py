@@ -198,3 +198,27 @@ for f in glob.glob("_site/**/*.html", recursive=True):
         h = h.replace("</body>", NL_JS + "\n</body>", 1)
     open(f, "w", encoding="utf-8").write(h)
 print("newsletter reminder applied")
+
+
+# --- 2026-12-02: photos in the three update posts ---
+import os, shutil
+POST_IMGS = {"en": [["inuse-forearm.jpg", "The FlexiBag worn on the forearm, held by the armband"], ["post-visita-joia.jpg", "Five team members in front of the JOIA footwear factory in Felgueiras"], ["post-reuniao.jpg", "The New Vision team working on laptops around a table during a meeting"]], "pt": [["inuse-forearm.jpg", "A FlexiBag usada no antebraço, presa pela braçadeira"], ["post-visita-joia.jpg", "Cinco elementos da equipa à frente da fábrica de calçado JOIA, em Felgueiras"], ["post-reuniao.jpg", "A equipa New Vision a trabalhar nos portáteis à volta de uma mesa, durante uma reunião"]], "de": [["inuse-forearm.jpg", "Die FlexiBag am Unterarm getragen, gehalten von der Armmanschette"], ["post-visita-joia.jpg", "Fünf Teammitglieder vor der Schuhfabrik JOIA in Felgueiras"], ["post-reuniao.jpg", "Das New-Vision-Team arbeitet während eines Treffens an Laptops um einen Tisch"]], "es": [["inuse-forearm.jpg", "La FlexiBag llevada en el antebrazo, sujeta con el brazalete"], ["post-visita-joia.jpg", "Cinco miembros del equipo frente a la fábrica de calzado JOIA, en Felgueiras"], ["post-reuniao.jpg", "El equipo New Vision trabajando con portátiles alrededor de una mesa durante una reunión"]], "fr": [["inuse-forearm.jpg", "La FlexiBag portée sur l’avant-bras, tenue par le brassard"], ["post-visita-joia.jpg", "Cinq membres de l’équipe devant l’usine de chaussures JOIA, à Felgueiras"], ["post-reuniao.jpg", "L’équipe New Vision travaillant sur des ordinateurs portables autour d’une table pendant une réunion"]], "it": [["inuse-forearm.jpg", "La FlexiBag indossata sull’avambraccio, fissata con il bracciale"], ["post-visita-joia.jpg", "Cinque membri del team davanti al calzaturificio JOIA, a Felgueiras"], ["post-reuniao.jpg", "Il team New Vision al lavoro sui portatili attorno a un tavolo durante una riunione"]], "uk": [["inuse-forearm.jpg", "FlexiBag на передпліччі, закріплена манжетою"], ["post-visita-joia.jpg", "П’ятеро учасників команди перед взуттєвою фабрикою JOIA у Фелгейраші"], ["post-reuniao.jpg", "Команда New Vision працює за ноутбуками навколо столу під час зустрічі"]], "ru": [["inuse-forearm.jpg", "FlexiBag на предплечье, закреплённая манжетой"], ["post-visita-joia.jpg", "Пятеро участников команды перед обувной фабрикой JOIA в Фелгейраше"], ["post-reuniao.jpg", "Команда New Vision работает за ноутбуками вокруг стола во время встречи"]], "pl": [["inuse-forearm.jpg", "FlexiBag noszona na przedramieniu, przytrzymywana opaską"], ["post-visita-joia.jpg", "Pięcioro członków zespołu przed fabryką obuwia JOIA w Felgueiras"], ["post-reuniao.jpg", "Zespół New Vision pracuje na laptopach przy stole podczas spotkania"]]}
+POST_CSS = ".post .img img{width:100%;height:100%;object-fit:cover;display:block}\n.post .img img[src*=\"inuse-\"]{object-fit:contain;background:#F1EEE7}\n"
+if os.path.exists("post-assets/post-visita-joia.jpg") and os.path.exists("post-assets/post-reuniao.jpg"):
+    os.makedirs("_site/assets", exist_ok=True)
+    for n in ("post-visita-joia.jpg", "post-reuniao.jpg"):
+        shutil.copy("post-assets/" + n, "_site/assets/" + n)
+    for f in glob.glob("_site/**/index.html", recursive=True):
+        parts = f[6:].split("/")
+        lang = parts[0] if len(parts) > 1 and parts[0] in POST_IMGS else "en"
+        pre = "" if lang == "en" else "../"
+        h = open(f, encoding="utf-8").read()
+        if "post-reuniao.jpg" in h:
+            continue
+        arts = re.findall(r'<article class="post"[^>]*>.*?</article>', h, flags=re.S)
+        for art, (img, alt) in zip(arts[:3], POST_IMGS[lang]):
+            new = re.sub(r'<div class="img">.*?</div></div>', f'<div class="img"><img src="{pre}assets/{img}" alt="{alt}" loading="lazy"></div>', art, count=1, flags=re.S)
+            h = h.replace(art, new, 1)
+        h = h.replace("</style>", POST_CSS + "</style>", 1)
+        open(f, "w", encoding="utf-8").write(h)
+    print("post photos applied")
